@@ -129,7 +129,7 @@ make clean && make install
 sudo make USE_PGXS=1 install
 ```
 
-Connect to your server via pgAdmin or other clients and then execute the following sql to create the pg_cjk_parser extension.
+Connect to your server via pgAdmin or other clients and then execute the following sql to create the pg_cjk_parser extension. The text search parser `pg_cjk_parser` is created together with the extension.
 
 ```sql
 CREATE EXTENSION pg_cjk_parser;
@@ -138,13 +138,6 @@ CREATE EXTENSION pg_cjk_parser;
 Then you should create a search configuration and make it default.
 
 ```sql
-CREATE TEXT SEARCH PARSER public.pg_cjk_parser (
-    START = prsd2_cjk_start,
-    GETTOKEN = prsd2_cjk_nexttoken,
-    END = prsd2_cjk_end,
-    LEXTYPES = prsd2_cjk_lextype,
-    HEADLINE = prsd2_cjk_headline);
-
 CREATE TEXT SEARCH CONFIGURATION public.config_2_gram_cjk (
     PARSER = pg_cjk_parser
 );
@@ -172,7 +165,7 @@ or you can build a docker image based on postgres:11.
 docker build -t postgres:11-dev . -f Dockerfile_pg11
 ```
 
-If you use this image to start an instance of postgres:12, all you need to do is to create the extension, search parser and configuration in pgAdmin.
+If you use this image to start an instance of postgres:12, all you need to do is to create the extension and configuration in pgAdmin.
 
 Connect to your server via pgAdmin or other clients and then execute the following sql to create the pg_cjk_parser extension.
 
@@ -183,13 +176,6 @@ CREATE EXTENSION pg_cjk_parser;
 Then you should create a search configuration and make it default.
 
 ```sql
-CREATE TEXT SEARCH PARSER public.pg_cjk_parser (
-    START = prsd2_cjk_start,
-    GETTOKEN = prsd2_cjk_nexttoken,
-    END = prsd2_cjk_end,
-    LEXTYPES = prsd2_cjk_lextype,
-    HEADLINE = prsd2_cjk_headline);
-
 CREATE TEXT SEARCH CONFIGURATION public.config_2_gram_cjk (
     PARSER = pg_cjk_parser
 );

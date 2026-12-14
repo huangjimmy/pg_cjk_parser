@@ -9,7 +9,7 @@ then
     docker stop postgres_db && docker rm postgres_db
     exit 1
 fi
-docker exec postgres_db psql -U postgres -c "CREATE TEXT SEARCH PARSER public.pg_cjk_parser (START = prsd2_cjk_start, GETTOKEN = prsd2_cjk_nexttoken, END = prsd2_cjk_end, LEXTYPES = prsd2_cjk_lextype, HEADLINE = prsd2_cjk_headline); CREATE TEXT SEARCH CONFIGURATION public.config_2_gram_cjk ( PARSER = pg_cjk_parser ); SET default_text_search_config = 'public.config_2_gram_cjk';"
+docker exec postgres_db psql -U postgres -c "CREATE TEXT SEARCH CONFIGURATION public.config_2_gram_cjk ( PARSER = pg_cjk_parser ); SET default_text_search_config = 'public.config_2_gram_cjk';"
 
 docker exec postgres_db psql -U postgres -c "ALTER TEXT SEARCH CONFIGURATION public.config_2_gram_cjk ADD MAPPING FOR asciihword WITH simple;"
 
@@ -285,4 +285,16 @@ if [[ "$OUTPUT" != *"'😀'"* ]] || [[ "$OUTPUT" != *"'🔥'"* ]]; then
     docker stop postgres_db && docker rm postgres_db; exit 1
 fi
 
+# --- the parser is created by the extension itself and headline() works ---
+OUTPUT=$(docker exec postgres_db psql -U postgres -Atc "SELECT count(*) FROM pg_ts_parser p JOIN pg_depend d ON d.classid = 'pg_ts_parser'::regclass AND d.objid = p.oid AND d.refclassid = 'pg_extension'::regclass AND d.deptype = 'e' WHERE p.prsname = 'pg_cjk_parser';")
+if [[ "$OUTPUT" != "1" ]]; then
+    echo "parser pg_cjk_parser is not a member of the extension: $OUTPUT"
+    docker stop postgres_db && docker rm postgres_db; exit 1
+fi
+OUTPUT=$(docker exec postgres_db psql -U postgres -Atc "SET default_text_search_config = 'public.config_2_gram_cjk'; SELECT ts_headline('中文测试 abc', to_tsquery('文测'));")
+echo $OUTPUT
+if [[ "$OUTPUT" != *"中文<b>文测</b>测试 abc"* ]]; then
+    echo "headline() failed"
+    docker stop postgres_db && docker rm postgres_db; exit 1
+fi
 docker stop postgres_db && docker rm postgres_db
