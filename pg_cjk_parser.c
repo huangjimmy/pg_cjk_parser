@@ -329,6 +329,16 @@ TParserInit(char *str, int len)
 	prs->str = str;
 	prs->lenstr = len;
 
+#if PG_VERSION_NUM >= 190000
+	/*
+	 * PG19 removed char2wchar() and database_ctype_is_c, so always decode
+	 * to pg_wchar; character classification goes through the database
+	 * default locale (see p_iswhat).
+	 */
+	prs->usewide = true;
+	prs->pgwstr = (pg_wchar *) palloc(sizeof(pg_wchar) * (prs->lenstr + 1));
+	pg_mb2wchar_with_len(prs->str, prs->pgwstr, prs->lenstr);
+#else
 	/*
 	 * Use wide char code only when max encoding length > 1.
 	 */
@@ -359,6 +369,7 @@ TParserInit(char *str, int len)
 	}
 	else
 		prs->usewide = false;
+#endif
 
 	prs->state = newTParserPosition(NULL);
 	prs->state->state = TPS_Base;
@@ -467,6 +478,31 @@ TParserCopyClose(TParser *prs)
  *	- if locale is C then we use pgwstr instead of wstr.
  */
 
+#if PG_VERSION_NUM >= 190000
+/*
+ * PG19 keeps no wchar_t copy of the input: classify the pg_wchar code
+ * point with pg_isw*() against the database default locale.
+ */
+#define p_iswhat(type, nonascii)											\
+																			\
+static int																	\
+p_is##type(TParser *prs)													\
+{																			\
+	pg_locale_t locale = pg_database_locale();								\
+	pg_wchar	wc;															\
+	Assert(prs->state);														\
+	wc = prs->pgwstr[prs->state->poschar];									\
+	if (prs->charmaxlen > 1 && locale->ctype_is_c && wc > 0x7f)				\
+		return nonascii;													\
+	return pg_isw##type(wc, locale);											\
+}																			\
+																			\
+static int																	\
+p_isnot##type(TParser *prs)													\
+{																			\
+	return !p_is##type(prs);												\
+}
+#else
 #define p_iswhat(type, nonascii)											\
 																			\
 static int																	\
@@ -492,6 +528,7 @@ p_isnot##type(TParser *prs)													\
 {																			\
 	return !p_is##type(prs);												\
 }
+#endif
 
 /*
  * In C locale with a multibyte encoding, any non-ASCII symbol is considered

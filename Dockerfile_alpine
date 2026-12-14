@@ -2,7 +2,8 @@
 ARG POSTGRES_VERSION=16
 FROM postgres:$POSTGRES_VERSION-alpine AS build
 ARG POSTGRES_VERSION=16
-RUN apk update && apk add musl-dev icu-dev make && \
+# pg_config records CC=gcc; the clang package on Alpine 3.25 no longer pulls gcc in
+RUN apk update && apk add musl-dev icu-dev make gcc && \
     LLVM_VER=$(pg_config --configure | grep -oE "llvm[0-9]+" | head -1 | grep -oE "[0-9]+") && \
     apk add clang${LLVM_VER} llvm${LLVM_VER}-dev
 
